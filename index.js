@@ -1,32 +1,44 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
-const pino = require('pino');
-const qrcode = require('qrcode-terminal');
+const { Client, LocalAuth } = require('whatsapp-web.js');
 
-async function start() {
-  const { state, saveCreds } = await useMultiFileAuthState('session');
-  const sock = makeWASocket({ logger: pino({level:'silent'}), printQRInTerminal: true, auth: state, browser: ['SACHIYA MD MINI','Chrome','1.0'] });
-  sock.ev.on('creds.update', saveCreds);
-  sock.ev.on('connection.update', async (u) => {
-    const { connection, lastDisconnect, qr } = u;
-    if(qr) qrcode.generate(qr, {small:true});
-    if(connection === 'close') {
-      const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-      if(shouldReconnect) start();
-    } else if(connection === 'open') {
-      console.log('SACHIYA MD MINI CONNECTED!');
-    }
-  });
-  sock.ev.on('messages.upsert', async ({messages}) => {
-    const m = messages[0]; if(!m.message || m.key.fromMe) return;
-    const text = m.message.conversation || m.message.extendedTextMessage?.text || '';
-    const jid = m.key.remoteJid;
-    if(text === '.menu' || text === '.help') {
-      await sock.sendMessage(jid, { text: `*SACHIYA MD MINI* 🔥\n\n.menu - Menu\n.hi - Hi\n.sticker - Sticker\n.owner - Owner` });
-    } else if(text === '.hi') {
-      await sock.sendMessage(jid, { text: 'Hi! SACHIYA MD MINI වැඩ! 😎' });
-    } else if(text === '.owner') {
-      await sock.sendMessage(jid, { text: 'Owner: Sachiya ❤️' });
-    }
-  });
-}
-start();
+const client = new Client({
+  authStrategy: new LocalAuth({ clientId: "sachiya-md-mini" }),
+  puppeteer: { 
+    headless: true,
+    args: ['--no-sandbox', '--disable-setuid-sandbox'] 
+  },
+  pairingCode: true
+});
+
+client.on('pairing-code', (code) => {
+  console.log('=== SACHIYA MD MINI PAIR CODE ===');
+  console.log(code);
+});
+
+client.on('ready', () => {
+  console.log('SACHIYA MD MINI ONLINE! 😎');
+});
+
+client.on('message', async msg => {
+  const text = msg.body.toLowerCase();
+
+  if (text === '.menu') {
+    msg.reply(`*🤖 SACHIYA MD MINI*\n\n.menu - Menu eka\n.ping - Alive da?\n.hi - Hello`);
+  }
+  else if (text === '.ping') {
+    msg.reply('Pong! SACHIYA MD MINI online ✅');
+  }
+  else if (text === 'hi') {
+    msg.reply('Ayubowan! Mama SACHIYA MD MINI 😎');
+  }
+});
+
+client.initialize();
+
+setTimeout(async () => {
+  try {
+    const code = await client.requestPairingCode('94784275851');
+    console.log('PAIR CODE:', code);
+  } catch(e) {
+    console.log('Pair code error:', e.message);
+  }
+}, 5000);
